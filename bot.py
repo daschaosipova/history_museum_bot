@@ -1,8 +1,11 @@
 import os
+import random
 
 from dotenv import load_dotenv
 from telegram import ReplyKeyboardMarkup
 from telegram.ext import CommandHandler, Filters, MessageHandler, Updater
+
+from questions import quiz
 
 load_dotenv()
 
@@ -17,7 +20,10 @@ def start(update, context):
 
 
 def echo(update, context):
-    update.message.reply_text(update.message.text)
+    if update.message.text == "Новый вопрос":
+        update.message.reply_text(random.choice(list(quiz)))
+    else:
+        update.message.reply_text(update.message.text)
 
 
 def main():

@@ -12,4 +12,3 @@ def parse(path):
 
 
 quiz = parse("quiz-questions/aaron16.txt")
-print(len(quiz))

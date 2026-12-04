@@ -1,13 +1,19 @@
 import os
 
 from dotenv import load_dotenv
+from telegram import ReplyKeyboardMarkup
 from telegram.ext import CommandHandler, Filters, MessageHandler, Updater
 
 load_dotenv()
 
+KEYBOARD = [["Новый вопрос", "Сдаться"], ["Мой счет"]]
+
 
 def start(update, context):
-    update.message.reply_text("Здравствуйте")
+    update.message.reply_text(
+        "Привет! Я бот для викторин!",
+        reply_markup=ReplyKeyboardMarkup(KEYBOARD, resize_keyboard=True),
+    )
 
 
 def echo(update, context):

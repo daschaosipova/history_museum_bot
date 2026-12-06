@@ -1,16 +1,28 @@
 import os
 import random
 import re
+from enum import Enum
 from functools import partial
 
 import redis
 from dotenv import load_dotenv
 from telegram import ReplyKeyboardMarkup
-from telegram.ext import CommandHandler, Filters, MessageHandler, Updater
+from telegram.ext import (
+    CommandHandler,
+    ConversationHandler,
+    Filters,
+    MessageHandler,
+    Updater,
+)
 
 from questions import quiz
 
 KEYBOARD = [["Новый вопрос", "Сдаться"], ["Мой счет"]]
+
+
+class State(Enum):
+    QUESTION = 1
+    ANSWER = 2
 
 
 def start(update, context):
@@ -18,6 +30,7 @@ def start(update, context):
         "Привет! Я бот для викторин!",
         reply_markup=ReplyKeyboardMarkup(KEYBOARD, resize_keyboard=True),
     )
+    return State.QUESTION
 
 
 def norm(answer):
@@ -25,23 +38,25 @@ def norm(answer):
     return answer.split(".")[0].strip().lower()
 
 
-def handle(update, context, db):
-    text = update.message.text
-    if text == "Новый вопрос":
-        question = random.choice(list(quiz))
-        db.set(update.message.chat_id, question)
-        update.message.reply_text(question)
-        return
+def handle_new_question_request(update, context, db):
+    question = random.choice(list(quiz))
+    db.set(update.message.chat_id, question)
+    update.message.reply_text(question)
+    return State.ANSWER
+
+
+def handle_solution_attempt(update, context, db):
     question = db.get(update.message.chat_id)
-    if question not in quiz:
-        update.message.reply_text("Сначала нажми «Новый вопрос»")
-        return
-    if norm(text) == norm(quiz[question]):
+    if not question or question not in quiz:
+        update.message.reply_text("Нажми «Новый вопрос»")
+        return State.QUESTION
+    if norm(update.message.text) == norm(quiz[question]):
         update.message.reply_text(
             "Правильно! Поздравляю! Для следующего вопроса нажми «Новый вопрос»"
         )
-    else:
-        update.message.reply_text("Неправильно… Попробуешь ещё раз?")
+        return State.QUESTION
+    update.message.reply_text("Неправильно… Попробуешь ещё раз?")
+    return State.ANSWER
 
 
 def main():
@@ -55,10 +70,35 @@ def main():
         protocol=2,
     )
     updater = Updater(token, use_context=True)
-    updater.dispatcher.add_handler(CommandHandler("start", start))
-    updater.dispatcher.add_handler(
-        MessageHandler(Filters.text & ~Filters.command, partial(handle, db=db))
+    conv = ConversationHandler(
+        entry_points=[
+            CommandHandler("start", start),
+            MessageHandler(
+                Filters.regex("^Новый вопрос$"),
+                partial(handle_new_question_request, db=db),
+            ),
+        ],
+        states={
+            State.QUESTION: [
+                MessageHandler(
+                    Filters.regex("^Новый вопрос$"),
+                    partial(handle_new_question_request, db=db),
+                )
+            ],
+            State.ANSWER: [
+                MessageHandler(
+                    Filters.regex("^Новый вопрос$"),
+                    partial(handle_new_question_request, db=db),
+                ),
+                MessageHandler(
+                    Filters.text & ~Filters.command,
+                    partial(handle_solution_attempt, db=db),
+                ),
+            ],
+        },
+        fallbacks=[CommandHandler("start", start)],
     )
+    updater.dispatcher.add_handler(conv)
     updater.start_polling()
     updater.idle()
 

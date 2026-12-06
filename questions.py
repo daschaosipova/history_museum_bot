@@ -1,3 +1,6 @@
+import glob
+
+
 def parse(path):
     with open(path, encoding="KOI8-R") as file:
         text = file.read()
@@ -11,4 +14,8 @@ def parse(path):
     return quiz
 
 
-quiz = parse("quiz-questions/aaron16.txt")
+quiz = {}
+for path in glob.glob("quiz-questions/*.txt"):
+    for question, answer in parse(path).items():
+        if "(pic:" not in question and "(aud:" not in question:
+            quiz[question] = answer

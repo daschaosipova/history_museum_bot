@@ -45,6 +45,13 @@ def handle_new_question_request(update, context, db):
     return State.ANSWER
 
 
+def handle_give_up(update, context, db):
+    question = db.get(update.message.chat_id)
+    if question and question in quiz:
+        update.message.reply_text(f"Правильный ответ: {quiz[question]}")
+    return handle_new_question_request(update, context, db)
+
+
 def handle_solution_attempt(update, context, db):
     question = db.get(update.message.chat_id)
     if not question or question not in quiz:
@@ -89,6 +96,10 @@ def main():
                 MessageHandler(
                     Filters.regex("^Новый вопрос$"),
                     partial(handle_new_question_request, db=db),
+                ),
+                MessageHandler(
+                    Filters.regex("^Сдаться$"),
+                    partial(handle_give_up, db=db),
                 ),
                 MessageHandler(
                     Filters.text & ~Filters.command,

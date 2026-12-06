@@ -1,5 +1,6 @@
 import os
 import random
+import re
 from functools import partial
 
 import redis
@@ -19,13 +20,28 @@ def start(update, context):
     )
 
 
-def echo(update, context, db):
-    if update.message.text == "Новый вопрос":
+def norm(answer):
+    answer = re.sub(r"\([^)]*\)", "", answer)
+    return answer.split(".")[0].strip().lower()
+
+
+def handle(update, context, db):
+    text = update.message.text
+    if text == "Новый вопрос":
         question = random.choice(list(quiz))
         db.set(update.message.chat_id, question)
         update.message.reply_text(question)
+        return
+    question = db.get(update.message.chat_id)
+    if question not in quiz:
+        update.message.reply_text("Сначала нажми «Новый вопрос»")
+        return
+    if norm(text) == norm(quiz[question]):
+        update.message.reply_text(
+            "Правильно! Поздравляю! Для следующего вопроса нажми «Новый вопрос»"
+        )
     else:
-        update.message.reply_text(update.message.text)
+        update.message.reply_text("Неправильно… Попробуешь ещё раз?")
 
 
 def main():
@@ -41,7 +57,7 @@ def main():
     updater = Updater(token, use_context=True)
     updater.dispatcher.add_handler(CommandHandler("start", start))
     updater.dispatcher.add_handler(
-        MessageHandler(Filters.text & ~Filters.command, partial(echo, db=db))
+        MessageHandler(Filters.text & ~Filters.command, partial(handle, db=db))
     )
     updater.start_polling()
     updater.idle()

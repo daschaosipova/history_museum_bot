@@ -1,4 +1,5 @@
-import glob
+import re
+from pathlib import Path
 
 
 def parse(path):
@@ -14,8 +15,16 @@ def parse(path):
     return quiz
 
 
-quiz = {}
-for path in glob.glob("quiz-questions/*.txt"):
-    for question, answer in parse(path).items():
-        if "(pic:" not in question and "(aud:" not in question:
+def load_quiz(directory):
+    quiz = {}
+    for path in Path(directory).glob("*.txt"):
+        for question, answer in parse(path).items():
+            if "(pic:" in question or "(aud:" in question:
+                continue
             quiz[question] = answer
+    return quiz
+
+
+def normalize(answer):
+    answer = re.sub(r"\([^)]*\)", "", answer)
+    return answer.split(".")[0].strip().lower()

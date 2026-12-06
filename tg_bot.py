@@ -1,6 +1,6 @@
+import argparse
 import os
 import random
-import re
 from enum import Enum
 from functools import partial
 
@@ -15,7 +15,7 @@ from telegram.ext import (
     Updater,
 )
 
-from questions import quiz
+from questions import load_quiz, normalize
 
 KEYBOARD = [["Новый вопрос", "Сдаться"], ["Мой счет"]]
 
@@ -33,33 +33,29 @@ def start(update, context):
     return State.QUESTION
 
 
-def norm(answer):
-    answer = re.sub(r"\([^)]*\)", "", answer)
-    return answer.split(".")[0].strip().lower()
-
-
-def handle_new_question_request(update, context, db):
-    question = random.choice(list(quiz))
+def new_question(update, context, db, questions):
+    question = random.choice(questions)
     db.set(update.message.chat_id, question)
     update.message.reply_text(question)
     return State.ANSWER
 
 
-def handle_give_up(update, context, db):
+def give_up(update, context, db, quiz, questions):
     question = db.get(update.message.chat_id)
     if question and question in quiz:
         update.message.reply_text(f"Правильный ответ: {quiz[question]}")
-    return handle_new_question_request(update, context, db)
+    return new_question(update, context, db, questions)
 
 
-def handle_solution_attempt(update, context, db):
+def check_answer(update, context, db, quiz):
     question = db.get(update.message.chat_id)
     if not question or question not in quiz:
         update.message.reply_text("Нажми «Новый вопрос»")
         return State.QUESTION
-    if norm(update.message.text) == norm(quiz[question]):
+    if normalize(update.message.text) == normalize(quiz[question]):
         update.message.reply_text(
-            "Правильно! Поздравляю! Для следующего вопроса нажми «Новый вопрос»"
+            "Правильно! Поздравляю! "
+            "Для следующего вопроса нажми «Новый вопрос»"
         )
         return State.QUESTION
     update.message.reply_text("Неправильно… Попробуешь ещё раз?")
@@ -67,44 +63,47 @@ def handle_solution_attempt(update, context, db):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Telegram-бот для викторины")
+    parser.add_argument(
+        "--questions",
+        default="quiz-questions",
+        help="папка с файлами вопросов",
+    )
+    args = parser.parse_args()
+
     load_dotenv()
-    token = os.environ["TOKEN"]
+    tg_token = os.environ["TG_TOKEN"]
     db = redis.Redis(
-        host=os.getenv("REDIS_HOST"),
-        port=int(os.getenv("REDIS_PORT")),
+        host=os.environ["REDIS_HOST"],
+        port=int(os.environ["REDIS_PORT"]),
         password=os.getenv("REDIS_PASSWORD"),
         decode_responses=True,
         protocol=2,
     )
-    updater = Updater(token, use_context=True)
+    db.ping()
+
+    quiz = load_quiz(args.questions)
+    if not quiz:
+        raise SystemExit(f"Не найдено вопросов в папке {args.questions}")
+
+    questions = tuple(quiz)
+    new = partial(new_question, db=db, questions=questions)
+    give = partial(give_up, db=db, quiz=quiz, questions=questions)
+    check = partial(check_answer, db=db, quiz=quiz)
+    updater = Updater(tg_token, use_context=True)
     conv = ConversationHandler(
         entry_points=[
             CommandHandler("start", start),
-            MessageHandler(
-                Filters.regex("^Новый вопрос$"),
-                partial(handle_new_question_request, db=db),
-            ),
+            MessageHandler(Filters.regex("^Новый вопрос$"), new),
         ],
         states={
             State.QUESTION: [
-                MessageHandler(
-                    Filters.regex("^Новый вопрос$"),
-                    partial(handle_new_question_request, db=db),
-                )
+                MessageHandler(Filters.regex("^Новый вопрос$"), new),
             ],
             State.ANSWER: [
-                MessageHandler(
-                    Filters.regex("^Новый вопрос$"),
-                    partial(handle_new_question_request, db=db),
-                ),
-                MessageHandler(
-                    Filters.regex("^Сдаться$"),
-                    partial(handle_give_up, db=db),
-                ),
-                MessageHandler(
-                    Filters.text & ~Filters.command,
-                    partial(handle_solution_attempt, db=db),
-                ),
+                MessageHandler(Filters.regex("^Новый вопрос$"), new),
+                MessageHandler(Filters.regex("^Сдаться$"), give),
+                MessageHandler(Filters.text & ~Filters.command, check),
             ],
         },
         fallbacks=[CommandHandler("start", start)],

@@ -1,6 +1,6 @@
+import argparse
 import os
 import random
-import re
 
 import redis
 import vk_api as vk
@@ -9,7 +9,7 @@ from vk_api.keyboard import VkKeyboard, VkKeyboardColor
 from vk_api.longpoll import VkEventType, VkLongPoll
 from vk_api.utils import get_random_id
 
-from questions import quiz
+from questions import load_quiz, normalize
 
 
 def keyboard():
@@ -30,29 +30,24 @@ def send(vk_api, user_id, text):
     )
 
 
-def norm(answer):
-    answer = re.sub(r"\([^)]*\)", "", answer)
-    return answer.split(".")[0].strip().lower()
-
-
-def new_question(event, vk_api, db):
-    question = random.choice(list(quiz))
+def new_question(event, vk_api, db, questions):
+    question = random.choice(questions)
     db.set(event.user_id, question)
     send(vk_api, event.user_id, question)
 
 
-def give_up(event, vk_api, db):
+def give_up(event, vk_api, db, quiz, questions):
     question = db.get(event.user_id)
     if question and question in quiz:
         send(vk_api, event.user_id, f"Правильный ответ: {quiz[question]}")
-    new_question(event, vk_api, db)
+    new_question(event, vk_api, db, questions)
 
 
-def check_answer(event, vk_api, db):
+def check_answer(event, vk_api, db, quiz):
     question = db.get(event.user_id)
     if not question or question not in quiz:
         send(vk_api, event.user_id, "Нажми «Новый вопрос»")
-    elif norm(event.text) == norm(quiz[question]):
+    elif normalize(event.text) == normalize(quiz[question]):
         send(
             vk_api,
             event.user_id,
@@ -64,26 +59,42 @@ def check_answer(event, vk_api, db):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="VK-бот для викторины")
+    parser.add_argument(
+        "--questions",
+        default="quiz-questions",
+        help="папка с файлами вопросов",
+    )
+    args = parser.parse_args()
+
     load_dotenv()
     db = redis.Redis(
-        host=os.getenv("REDIS_HOST"),
-        port=int(os.getenv("REDIS_PORT")),
+        host=os.environ["REDIS_HOST"],
+        port=int(os.environ["REDIS_PORT"]),
         password=os.getenv("REDIS_PASSWORD"),
         decode_responses=True,
         protocol=2,
     )
-    vk_session = vk.VkApi(token=os.getenv("VK_TOKEN"))
+    db.ping()
+
+    quiz = load_quiz(args.questions)
+    if not quiz:
+        raise SystemExit(f"Не найдено вопросов в папке {args.questions}")
+    questions = tuple(quiz)
+
+    vk_session = vk.VkApi(token=os.environ["VK_TOKEN"])
     vk_api = vk_session.get_api()
     longpoll = VkLongPoll(vk_session)
 
     for event in longpoll.listen():
-        if event.type == VkEventType.MESSAGE_NEW and event.to_me:
-            if event.text == "Новый вопрос":
-                new_question(event, vk_api, db)
-            elif event.text == "Сдаться":
-                give_up(event, vk_api, db)
-            else:
-                check_answer(event, vk_api, db)
+        if event.type != VkEventType.MESSAGE_NEW or not event.to_me:
+            continue
+        if event.text == "Новый вопрос":
+            new_question(event, vk_api, db, questions)
+        elif event.text == "Сдаться":
+            give_up(event, vk_api, db, quiz, questions)
+        else:
+            check_answer(event, vk_api, db, quiz)
 
 
 if __name__ == "__main__":

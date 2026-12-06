@@ -68,7 +68,7 @@ def handle_solution_attempt(update, context, db):
 
 def main():
     load_dotenv()
-    token = os.getenv("TOKEN")
+    token = os.environ["TOKEN"]
     db = redis.Redis(
         host=os.getenv("REDIS_HOST"),
         port=int(os.getenv("REDIS_PORT")),

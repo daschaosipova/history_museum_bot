@@ -26,10 +26,6 @@ class State(Enum):
     ANSWER = 2
 
 
-def chat_key(chat_id):
-    return f"tg-{chat_id}"
-
-
 def start(update, context):
     update.message.reply_text(
         "Привет! Я бот для викторин!",
@@ -40,20 +36,20 @@ def start(update, context):
 
 def new_question(update, context, db, questions):
     question = random.choice(questions)
-    db.set(chat_key(update.message.chat_id), question)
+    db.set(f"tg-{update.message.chat_id}", question)
     update.message.reply_text(question)
     return State.ANSWER
 
 
 def give_up(update, context, db, quiz, questions):
-    question = db.get(chat_key(update.message.chat_id))
+    question = db.get(f"tg-{update.message.chat_id}")
     if question and question in quiz:
         update.message.reply_text(f"Правильный ответ: {quiz[question]}")
     return new_question(update, context, db, questions)
 
 
 def check_answer(update, context, db, quiz):
-    question = db.get(chat_key(update.message.chat_id))
+    question = db.get(f"tg-{update.message.chat_id}")
     if not question or question not in quiz:
         update.message.reply_text("Нажми «Новый вопрос»")
         return State.QUESTION

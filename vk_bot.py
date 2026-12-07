@@ -31,21 +31,25 @@ def send(vk_api, user_id, text):
     )
 
 
+def user_key(user_id):
+    return f"vk-{user_id}"
+
+
 def new_question(event, vk_api, db, questions):
     question = random.choice(questions)
-    db.set(event.user_id, question)
+    db.set(user_key(event.user_id), question)
     send(vk_api, event.user_id, question)
 
 
 def give_up(event, vk_api, db, quiz, questions):
-    question = db.get(event.user_id)
+    question = db.get(user_key(event.user_id))
     if question and question in quiz:
         send(vk_api, event.user_id, f"Правильный ответ: {quiz[question]}")
     new_question(event, vk_api, db, questions)
 
 
 def check_answer(event, vk_api, db, quiz):
-    question = db.get(event.user_id)
+    question = db.get(user_key(event.user_id))
     if not question or question not in quiz:
         send(vk_api, event.user_id, "Нажми «Новый вопрос»")
     elif normalize(event.text) == normalize(quiz[question]):

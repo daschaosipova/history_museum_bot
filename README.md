@@ -69,6 +69,8 @@ python vk_bot.py
 python tg_bot.py --questions path/to/quiz-questions
 ```
 
+Текущий вопрос хранится в Redis под ключом `tg-<chat_id>` или `vk-<user_id>`. Префикс не даёт данным Telegram и VK пересечься, даже если id совпадают.
+
 ### Проверка стиля
 
 Установите инструменты разработки:

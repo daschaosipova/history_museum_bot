@@ -1,7 +1,7 @@
 from pathlib import Path
 
 
-def parse(path):
+def parse_quiz_file(path):
     with open(path, encoding="KOI8-R") as file:
         text = file.read()
     quiz = {}
@@ -17,7 +17,7 @@ def parse(path):
 def load_quiz(directory):
     quiz = {}
     for path in Path(directory).glob("*.txt"):
-        for question, answer in parse(path).items():
+        for question, answer in parse_quiz_file(path).items():
             if "(pic:" in question or "(aud:" in question:
                 continue
             quiz[question] = answer

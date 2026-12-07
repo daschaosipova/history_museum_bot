@@ -9,7 +9,7 @@ from vk_api.keyboard import VkKeyboard, VkKeyboardColor
 from vk_api.longpoll import VkEventType, VkLongPoll
 from vk_api.utils import get_random_id
 
-from answers import normalize
+from answer_normalizer import normalize
 from quiz_loader import load_quiz
 
 

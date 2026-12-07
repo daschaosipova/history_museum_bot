@@ -15,7 +15,8 @@ from telegram.ext import (
     Updater,
 )
 
-from questions import load_quiz, normalize
+from answers import normalize
+from quiz_loader import load_quiz
 
 KEYBOARD = [["Новый вопрос", "Сдаться"], ["Мой счет"]]
 

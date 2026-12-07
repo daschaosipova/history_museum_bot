@@ -1,4 +1,3 @@
-import re
 from pathlib import Path
 
 
@@ -23,8 +22,3 @@ def load_quiz(directory):
                 continue
             quiz[question] = answer
     return quiz
-
-
-def normalize(answer):
-    answer = re.sub(r"\([^)]*\)", "", answer)
-    return answer.split(".")[0].strip().lower()

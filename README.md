@@ -80,16 +80,16 @@ pip install -r requirements-dev.txt
 Проверка без изменений в коде:
 
 ```bash
-isort --check-only questions.py tg_bot.py vk_bot.py
-black --check questions.py tg_bot.py vk_bot.py
-flake8 questions.py tg_bot.py vk_bot.py
+isort --check-only answers.py quiz_loader.py tg_bot.py vk_bot.py
+black --check answers.py quiz_loader.py tg_bot.py vk_bot.py
+flake8 answers.py quiz_loader.py tg_bot.py vk_bot.py
 ```
 
 Автоисправление сортировки импортов и форматирования:
 
 ```bash
-isort questions.py tg_bot.py vk_bot.py
-black questions.py tg_bot.py vk_bot.py
+isort answers.py quiz_loader.py tg_bot.py vk_bot.py
+black answers.py quiz_loader.py tg_bot.py vk_bot.py
 ```
 
 Настройки лежат в `pyproject.toml` и `.flake8`. Длина строки — 79 символов, как требует PEP 8 и школа Девман.
